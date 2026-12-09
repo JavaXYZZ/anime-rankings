@@ -140,6 +140,19 @@ footer .wrap span{margin-right:auto}
 footer a{color:var(--mute)}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:12px}
 .legend span{display:inline-flex;align-items:center;gap:6px}
+.eta{font-size:12.5px;color:var(--waiting);margin-top:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.eta.none{color:var(--mute)}
+.coming{padding-top:24px}
+.chead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.chead h2{font-size:22px}
+.cscroll{display:flex;gap:12px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent;scroll-snap-type:x mandatory;padding-bottom:8px}
+.cc{flex:0 0 min(270px,80vw);scroll-snap-align:start;display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;padding:10px;border-radius:14px;background:var(--card);border:1px solid var(--line);cursor:pointer}
+.cc:hover{border-color:var(--mute)}
+.cc .cv{width:64px}
+.cc b{font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cc .when{font-family:"Dela Gothic One";font-size:17px;color:var(--waiting);margin-top:6px;line-height:1.15}
+.cc.airing .when{color:var(--watching)}
+.cc .in{font-size:12.5px;color:var(--mute);margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 @media(max-width:640px){
 .row{grid-template-columns:40px 44px minmax(0,1fr) 54px;gap:10px;padding-right:10px}
 .row .st{grid-column:3;grid-row:2;margin-top:-4px}
@@ -174,6 +187,7 @@ footer a{color:var(--mute)}
 <div class="stats" id="stats"></div>
 </div></div>
 <div class="wrap">
+<section class="coming" id="coming" hidden><div class="chead"><h2>Coming back</h2><button class="btn sm ghost" id="nxRefresh">Check again</button></div><div class="cscroll" id="cscroll"></div></section>
 <div class="tools">
 <input class="search" id="q" type="search" placeholder="Search your rankings" aria-label="Search your rankings">
 <div class="chips" id="fchips"></div>
@@ -245,7 +259,7 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function snapshot(){undoState=JSON.stringify(S)}
 const sorted=()=>S.ranked.slice().sort((a,b)=>b.rating-a.rating||a.added-b.added);
 function rankMap(){const m={};sorted().forEach((x,i)=>m[x.id]=i+1);return m}
-function mutate(fn,msg,canUndo=true){if(canUndo)snapshot();const before=rankMap();fn();const after=rankMap();S.moves={};for(const id in after)if(before[id]&&before[id]!==after[id])S.moves[id]=before[id]-after[id];save();render();if(msg)toast(msg,canUndo)}
+function mutate(fn,msg,canUndo=true){if(canUndo)snapshot();const before=rankMap();fn();const after=rankMap();S.moves={};for(const id in after)if(before[id]&&before[id]!==after[id])S.moves[id]=before[id]-after[id];save();render();if(msg)toast(msg,canUndo);setTimeout(()=>findNext(),50)}
 
 let tt;
 function toast(msg,undo){$('#tmsg').textContent=msg;$('#tundo').hidden=!undo;$('#toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.remove('on'),undo?6000:3500)}
@@ -265,12 +279,12 @@ const known=()=>new Set([...S.ranked,...S.watching,...S.plan].map(x=>x.aid).filt
 
 async function fillCovers(){
 const all=[...S.ranked,...S.watching,...S.plan].filter(x=>!x.aid&&!x.noMatch);
-for(const x of all.slice(0,10)){try{const r=await searchAnime(x.title);if(r[0])Object.assign(x,fromMedia(r[0]));else x.noMatch=true;save();render()}catch(e){break}}}
+for(const x of all.slice(0,10)){try{const r=await searchAnime(x.title);if(r[0])Object.assign(x,fromMedia(r[0]));else x.noMatch=true;save();render()}catch(e){break}}findNext()}
 
 function render(){
 const list=sorted();
 $('#nR').textContent=list.length;$('#nW').textContent=S.watching.length||'';$('#nP').textContent=S.plan.length||'';
-renderPodium(list);renderList(list);renderWatching();renderPlan()}
+renderPodium(list);renderList(list);renderComing();renderWatching();renderPlan()}
 
 function renderPodium(list){
 const top=list.slice(0,3),M=['var(--gold)','var(--silver)','var(--bronze)'];
@@ -286,7 +300,7 @@ $('#fchips').innerHTML=fc.map(([k,l,c])=>`<button class="chip${fStatus===k?' on'
 const q=fq.trim().toLowerCase();
 const rows=list.map((x,i)=>({x,r:i+1})).filter(({x})=>(fStatus==='all'||(x.status||'none')===fStatus||(fStatus==='none'&&!x.status))&&(!q||x.title.toLowerCase().includes(q)));
 $('#list').innerHTML=rows.length?rows.map(({x,r})=>{const mv=S.moves[x.id],isNew=S.recent===x.id;
-return`<li class="row${isNew?' new':''}" data-id="${esc(x.id)}" tabindex="0"><div class="rk">${r}${isNew?'<small class="up">NEW</small>':mv?`<small class="${mv>0?'up':'down'}">${mv>0?'▲':'▼'}${Math.abs(mv)}</small>`:''}</div>${cover(x)}<div class="mid"><div class="t" title="${esc(x.title)}">${esc(x.title)}</div><div class="meter"><span style="width:${Math.max(0,Math.min(100,x.rating*10))}%"></span></div></div><div class="st"><i class="dot" style="--c:${STV[x.status||'']}"></i>${ST[x.status||''][1]}</div><div class="rt">${fmtR(x.rating)}</div></li>`}).join(''):`<div class="empty">${S.ranked.length?'Nothing matches that search.':'No rankings yet. Add your first anime.'}</div>`;
+return`<li class="row${isNew?' new':''}" data-id="${esc(x.id)}" tabindex="0"><div class="rk">${r}${isNew?'<small class="up">NEW</small>':mv?`<small class="${mv>0?'up':'down'}">${mv>0?'▲':'▼'}${Math.abs(mv)}</small>`:''}</div>${cover(x)}<div class="mid"><div class="t" title="${esc(x.title)}">${esc(x.title)}</div><div class="meter"><span style="width:${Math.max(0,Math.min(100,x.rating*10))}%"></span></div>${etaLine(x)}</div><div class="st"><i class="dot" style="--c:${STV[x.status||'']}"></i>${ST[x.status||''][1]}</div><div class="rt">${fmtR(x.rating)}</div></li>`}).join(''):`<div class="empty">${S.ranked.length?'Nothing matches that search.':'No rankings yet. Add your first anime.'}</div>`;
 $('#legend').innerHTML=Object.keys(ST).filter(Boolean).map(k=>`<span><i class="dot" style="--c:${STV[k]}"></i>${ST[k][0]}</span>`).join('')}
 
 function airText(a){if(!a)return'';const s=a.timeUntilAiring,d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return`Episode ${a.episode} comes out in ${d?d+'d ':''}${d||h?h+'h':m+'m'}`}
@@ -305,6 +319,46 @@ if(!S.plan.length){g.innerHTML='<div class="empty">Your watch list is empty. Add
 g.innerHTML=S.plan.map((x,i)=>`<article class="wc" data-id="${esc(x.id)}">${cover(x)}<div><h3>${esc(x.title)}</h3><div class="meta">${[x.eps?x.eps+' episodes':'',x.year||'',x.score?`<span class="score">${(x.score/10).toFixed(1)}</span> on AniList`:''].filter(Boolean).join(' · ')}</div>${x.genres&&x.genres.length?`<div class="tags">${x.genres.slice(0,4).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>`:''}${x.note?`<p class="desc">${esc(x.note)}</p>`:'<div style="height:10px"></div>'}
 <div class="row2"><button class="btn sm pri" data-a="start">Start watching</button>${i?'<button class="btn sm" data-a="top">Move to top</button>':''}<button class="btn sm ghost" data-a="editp">Edit</button><button class="btn sm ghost danger" data-a="delp">Remove</button></div></div></article>`).join('')}
 
+const NK='animeRanks.next';
+let NX={};try{NX=JSON.parse(localStorage.getItem(NK)||'{}')||{}}catch(e){}
+let nxBusy=false,nxAgain=false;
+const NF='id status format title{romaji english} coverImage{large color} startDate{year month day} nextAiringEpisode{episode airingAt}';
+const MAINF=['TV','TV_SHORT','ONA','MOVIE'];
+const packN=m=>({kind:m.status==='RELEASING'?'airing':m.status==='HIATUS'?'hiatus':'upcoming',title:mname(m),cover:m.coverImage?m.coverImage.large:'',color:m.coverImage&&m.coverImage.color||'',fmt:m.format,y:m.startDate.year,m:m.startDate.month,d:m.startDate.day,ep:m.nextAiringEpisode?m.nextAiringEpisode.episode:null,at:m.nextAiringEpisode?m.nextAiringEpisode.airingAt:null});
+const nDate=n=>n.at?new Date(n.at*1000):n.y&&n.m&&n.d?new Date(n.y,n.m-1,n.d):null;
+const nKey=n=>n.kind==='airing'?0:n.at?n.at*1000:n.y?new Date(n.y,(n.m||12)-1,n.d||28).getTime():9e15;
+const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
+function whenShort(n){const d=nDate(n);if(d)return d.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});if(n.y&&n.m)return MON[n.m-1]+' '+n.y;if(n.y)return String(n.y);return'Date not announced'}
+function inDays(n){const d=nDate(n);if(!d)return'';const k=Math.ceil((d-Date.now())/864e5);return k>1?`in ${k} days`:k===1?'tomorrow':k===0?'today':''}
+function etaText(n){if(n.kind==='none')return'No new season announced yet';if(n.kind==='hiatus')return'Next season is on hiatus';
+if(n.kind==='airing')return n.at?`New season airing now · ep ${n.ep} ${inDays(n)||'soon'}`:'New season airing now';
+const w=whenShort(n),k=inDays(n);return`Next ${n.fmt==='MOVIE'?'movie':'season'}: ${w}${k?' ('+k+')':''}`}
+function etaLine(x){if(x.status!=='waiting'||!x.aid)return'';const n=NX[x.aid];if(!n)return nxBusy?'<div class="eta none">Checking for a new season…</div>':'';return`<div class="eta${n.kind==='none'?' none':''}" title="${esc(n.title||'')}">${esc(etaText(n))}</div>`}
+function renderComing(){
+const items=S.ranked.filter(x=>x.status==='waiting'&&x.aid&&NX[x.aid]&&(NX[x.aid].kind==='upcoming'||NX[x.aid].kind==='airing')).map(x=>({x,n:NX[x.aid]})).sort((a,b)=>nKey(a.n)-nKey(b.n));
+$('#coming').hidden=!items.length;
+$('#cscroll').innerHTML=items.map(({x,n})=>`<div class="cc${n.kind==='airing'?' airing':''}" data-id="${esc(x.id)}" role="button" tabindex="0">${cover({title:n.title,cover:n.cover||x.cover,color:n.color||x.color})}<div><b>${esc(x.title)}</b><div class="when">${esc(n.kind==='airing'?'Airing now':whenShort(n))}</div><div class="in">${esc([n.kind==='airing'?(n.at?`Ep ${n.ep} ${inDays(n)||'soon'}`:''):inDays(n),n.title].filter(Boolean).join(' · '))}</div></div></div>`).join('')}
+async function findNext(force){
+if(nxBusy){nxAgain=true;return}
+const roots=[...new Set(S.ranked.filter(x=>x.status==='waiting'&&x.aid&&(force||!NX[x.aid]||Date.now()-NX[x.aid].t>6*36e5)).map(x=>x.aid))];
+if(!roots.length)return;
+nxBusy=true;renderList(sorted());
+const res={},seen=new Set();let front=new Map(roots.map(a=>[a,new Set([a])])),ok=true;
+for(let r=0;r<15&&front.size;r++){let d;
+try{d=await gql(`query($ids:[Int]){Page(perPage:50){media(id_in:$ids){${NF} relations{edges{relationType node{${NF}}}}}}}`,{ids:[...front.keys()].slice(0,50)})}catch(e){ok=false;break}
+const nf=new Map();
+for(const m of d.Page.media){const rs=[...(front.get(m.id)||[])].filter(a=>!res[a]);if(!rs.length)continue;
+if(r===0&&m.status==='RELEASING'){for(const a of rs)res[a]=packN(m);continue}
+const seq=m.relations.edges.filter(e=>e.relationType==='SEQUEL'&&MAINF.includes(e.node.format)).map(e=>e.node);
+const air=seq.find(n=>n.status==='RELEASING'),soon=seq.filter(n=>n.status==='NOT_YET_RELEASED').map(packN).sort((a,b)=>nKey(a)-nKey(b))[0],hia=seq.find(n=>n.status==='HIATUS');
+const up=air?packN(air):soon||(hia?packN(hia):null);
+if(up){for(const a of rs)res[a]=up;continue}
+for(const n of seq)if(n.status==='FINISHED')for(const a of rs){const k=a+':'+n.id;if(seen.has(k))continue;seen.add(k);if(!nf.has(n.id))nf.set(n.id,new Set());nf.get(n.id).add(a)}}
+front=nf}
+if(ok){const t=Date.now();for(const a of roots)NX[a]={t,...(res[a]||{kind:'none'})};try{localStorage.setItem(NK,JSON.stringify(NX))}catch(e){}}
+else toast('Could not check new season dates right now');
+nxBusy=false;renderList(sorted());renderComing();
+if(nxAgain){nxAgain=false;findNext()}}
 async function refreshLive(){
 const ids=S.watching.map(x=>x.aid).filter(a=>a&&!live[a]);if(!ids.length)return;
 try{const d=await gql(`query($ids:[Int]){Page(perPage:50){media(id_in:$ids){id episodes status nextAiringEpisode{episode timeUntilAiring}}}}`,{ids});for(const m of d.Page.media)live[m.id]=m;renderWatching()}catch(e){}}
@@ -368,8 +422,8 @@ $('#addRank').onclick=()=>addRanked();$('#addWatch').onclick=()=>addWatching();$
 $('#q').oninput=e=>{fq=e.target.value;renderList(sorted())};
 $('#fchips').onclick=e=>{const b=e.target.closest('[data-f]');if(b){fStatus=b.dataset.f;renderList(sorted())}};
 const openRow=e=>{const r=e.target.closest('[data-id]');if(r)editRanked(r.dataset.id)};
-$('#list').onclick=openRow;$('#podium').onclick=openRow;
-for(const el of[$('#list'),$('#podium')])el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openRow(e)}};
+$('#list').onclick=openRow;$('#podium').onclick=openRow;$('#cscroll').onclick=openRow;$('#nxRefresh').onclick=()=>findNext(true);
+for(const el of[$('#list'),$('#podium'),$('#cscroll')])el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openRow(e)}};
 $('#wgrid').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const id=b.closest('[data-id]').dataset.id,x=S.watching.find(w=>w.id===id);if(!x)return;const a=b.dataset.a;
 if(a==='inc'||a==='dec'){x.ep=Math.max(0,x.ep+(a==='inc'?1:-1));x.updated=Date.now();save();renderWatching()}
 else if(a==='rankw'){const r=S.ranked.find(r=>r.aid&&r.aid===x.aid);addRanked({title:x.title,rating:r?r.rating:'',status:'finished',fromWatch:x.id,media:x.aid?{id:x.aid,title:{english:x.title},coverImage:{large:x.cover,extraLarge:x.coverXL,color:x.color},episodes:x.eps}:null})}
