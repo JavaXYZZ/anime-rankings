@@ -31,6 +31,7 @@ button{cursor:pointer;border:0;background:none}
 .tabs .n{font-size:12px;opacity:.65;margin-left:5px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:12px;background:var(--card2);border:1px solid var(--line);font-weight:700;white-space:nowrap}
 .btn:hover{border-color:var(--mute)}
+a.btn{color:var(--ink);text-decoration:none}
 .btn.pri{background:var(--grad);border-color:transparent;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.25)}
 .btn.pri:hover{filter:brightness(1.1)}
 .btn.sm{min-height:36px;padding:0 12px;font-size:14px;border-radius:10px}
@@ -141,6 +142,11 @@ footer .wrap span{margin-right:auto}
 footer a{color:var(--mute)}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:12px}
 .legend span{display:inline-flex;align-items:center;gap:6px}
+.crb{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:2px 10px;border-radius:999px;background:var(--grad);color:#fff;text-decoration:none}
+.crb::before{content:"";width:7px;height:7px;border-radius:50%;background:#fff}
+.crchk{display:inline-flex;align-items:center;gap:10px;font-weight:700;font-size:15px;min-height:44px;cursor:pointer}
+.crchk input{width:20px;height:20px;accent-color:var(--acc)}
+.wc.new{animation:flash 1.6s ease-out}
 .steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:14px;color:var(--mute)}
 .steps a,dialog .hint a{color:var(--acc)}
 .cc.tr{cursor:default}
@@ -223,7 +229,8 @@ footer a{color:var(--mute)}
 <textarea id="fText" placeholder="e.g. dark fantasy with sword fights and a revenge plot, or a funny school romance"></textarea></label>
 <div><span class="lbl">Genres (optional)</span><div class="chips" id="gchips"></div></div>
 <div><span class="lbl">How many episodes?</span><div class="seg" id="eseg"></div></div>
-<div class="factions"><button class="btn pri" type="submit">Find anime</button><button class="btn" type="button" id="byTaste">Suggest from my top-rated</button></div>
+<label class="crchk"><input type="checkbox" id="fCr"> Only show anime on Crunchyroll</label>
+<div class="factions"><button class="btn pri" type="submit">Find anime</button><button class="btn" type="button" id="byTaste">Suggest from my top-rated</button><button class="btn sm ghost" type="button" id="unNope" hidden></button></div>
 </form>
 <p class="status" id="dstatus"></p>
 <div class="grid" id="dgrid"></div>
@@ -261,7 +268,7 @@ const fmtR=r=>(+r).toFixed(2).replace(/0$/,'');
 let S,undoState=null,live={},tagSet=null,disc={page:1,vars:null,mode:'',seen:new Set()},sel=null,fStatus='all',fq='';
 
 function fresh(){return{v:1,ranked:SEED.ranked.map((x,i)=>({...x,id:uid(),added:i})),watching:SEED.watching.map(x=>({...x,id:uid(),updated:Date.now()})),plan:[],moves:{},recent:null,seq:1000}}
-function load(){try{const r=localStorage.getItem(KEY);if(r){S=JSON.parse(r);S.moves=S.moves||{};S.seq=S.seq||2000;S.toRank=S.toRank||[];S.ignore=S.ignore||[];return}}catch(e){}S=fresh()}
+function load(){try{const r=localStorage.getItem(KEY);if(r){S=JSON.parse(r);S.moves=S.moves||{};S.seq=S.seq||2000;S.toRank=S.toRank||[];S.ignore=S.ignore||[];S.nope=S.nope||[];return}}catch(e){}S=fresh()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function snapshot(){undoState=JSON.stringify(S)}
 const sorted=()=>S.ranked.slice().sort((a,b)=>b.rating-a.rating||a.added-b.added);
@@ -291,7 +298,7 @@ for(const x of all.slice(0,10)){try{const r=await searchAnime(x.title);if(r[0])O
 function render(){
 const list=sorted();
 $('#nR').textContent=list.length;$('#nW').textContent=S.watching.length||'';$('#nP').textContent=S.plan.length||'';
-renderPodium(list);renderList(list);renderComing();renderToRank();renderWatching();renderPlan();renderSyncInfo()}
+renderPodium(list);renderList(list);renderComing();renderToRank();renderWatching();renderPlan();renderSyncInfo();updNope()}
 
 function renderPodium(list){
 const top=list.slice(0,3),M=['var(--gold)','var(--silver)','var(--bronze)'];
@@ -318,12 +325,12 @@ g.innerHTML=S.watching.slice().sort((a,b)=>(b.updated||0)-(a.updated||0)).map(x=
 return`<article class="wc" data-id="${esc(x.id)}">${cover(x)}<div><h3>${esc(x.title)}</h3><div class="meta">${eps?eps+' episodes':'Episode count unknown'}${rk?` · ranked ${fmtR(rk.rating)}`:''}</div>
 <div class="ep"><span>Episode</span><b>${x.ep}</b><span>${eps?'of '+eps:''}</span></div>${eps?`<div class="prog"><span style="width:${pct}%"></span></div>`:''}
 ${L.nextAiringEpisode?`<div class="air">${esc(airText(L.nextAiringEpisode))}</div>`:''}${fin?'<div class="done">All caught up. Time to rank it?</div>':''}
-<div class="row2"><div class="stepper"><button data-a="dec" aria-label="Previous episode">−</button><button class="plus" data-a="inc">+1 episode</button></div><button class="btn sm" data-a="rankw">Finished, rank it</button><button class="btn sm ghost" data-a="editw">Edit</button></div></div></article>`}).join('')}
+<div class="row2"><div class="stepper"><button data-a="dec" aria-label="Previous episode">−</button><button class="plus" data-a="inc">+1 episode</button></div><button class="btn sm" data-a="rankw">Finished, rank it</button><button class="btn sm ghost" data-a="editw">Edit</button>${x.cr?`<a class="btn sm ghost" href="${esc(x.cr)}" target="_blank" rel="noopener">Watch on Crunchyroll</a>`:''}</div></div></article>`}).join('')}
 
 function renderPlan(){
 const g=$('#pgrid');
 if(!S.plan.length){g.innerHTML='<div class="empty">Your watch list is empty. Add something here, or use Find next to get ideas.</div>';return}
-g.innerHTML=S.plan.map((x,i)=>`<article class="wc" data-id="${esc(x.id)}">${cover(x)}<div><h3>${esc(x.title)}</h3><div class="meta">${[x.eps?x.eps+' episodes':'',x.year||'',x.score?`<span class="score">${(x.score/10).toFixed(1)}</span> on AniList`:''].filter(Boolean).join(' · ')}</div>${x.genres&&x.genres.length?`<div class="tags">${x.genres.slice(0,4).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>`:''}${x.note?`<p class="desc">${esc(x.note)}</p>`:'<div style="height:10px"></div>'}
+g.innerHTML=S.plan.map((x,i)=>`<article class="wc" data-id="${esc(x.id)}">${cover(x)}<div><h3>${esc(x.title)}</h3><div class="meta">${[x.eps?x.eps+' episodes':'',x.year||'',x.score?`<span class="score">${(x.score/10).toFixed(1)}</span> on AniList`:''].filter(Boolean).join(' · ')}</div>${x.genres&&x.genres.length?`<div class="tags">${crBadge(x.cr)}${x.genres.slice(0,4).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>`:x.cr?`<div class="tags">${crBadge(x.cr)}</div>`:''}${x.note?`<p class="desc">${esc(x.note)}</p>`:'<div style="height:10px"></div>'}
 <div class="row2"><button class="btn sm pri" data-a="start">Start watching</button>${i?'<button class="btn sm" data-a="top">Move to top</button>':''}<button class="btn sm ghost" data-a="editp">Edit</button><button class="btn sm ghost danger" data-a="delp">Remove</button></div></div></article>`).join('')}
 
 const NK='animeRanks.next';
@@ -466,7 +473,7 @@ if(a==='inc'||a==='dec'){x.ep=Math.max(0,x.ep+(a==='inc'?1:-1));x.updated=Date.n
 else if(a==='rankw'){const r=S.ranked.find(r=>r.aid&&r.aid===x.aid);addRanked({title:x.title,rating:r?r.rating:'',status:'finished',fromWatch:x.id,media:x.aid?{id:x.aid,title:{english:x.title},coverImage:{large:x.cover,extraLarge:x.coverXL,color:x.color},episodes:x.eps}:null})}
 else if(a==='editw')editWatching(id)};
 $('#pgrid').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const id=b.closest('[data-id]').dataset.id,x=S.plan.find(p=>p.id===id);if(!x)return;const a=b.dataset.a;
-if(a==='start')mutate(()=>{S.plan=S.plan.filter(p=>p.id!==id);S.watching.push({id:uid(),title:x.title,aid:x.aid,cover:x.cover,coverXL:x.coverXL,color:x.color,eps:x.eps,ep:1,updated:Date.now()})},`Started ${x.title}`),go('watching'),refreshLive();
+if(a==='start')mutate(()=>{S.plan=S.plan.filter(p=>p.id!==id);S.watching.push({id:uid(),title:x.title,aid:x.aid,cover:x.cover,coverXL:x.coverXL,color:x.color,eps:x.eps,ep:1,updated:Date.now(),cr:x.cr})},`Started ${x.title}`),go('watching'),refreshLive();
 else if(a==='top')mutate(()=>{S.plan=[x,...S.plan.filter(p=>p.id!==id)]},'',false);
 else if(a==='delp')mutate(()=>{S.plan=S.plan.filter(p=>p.id!==id)},`Removed ${x.title}`);
 else if(a==='editp')editPlan(id)};
@@ -488,40 +495,64 @@ for(const n of GENRES)if(t.includes(' '+n.toLowerCase()+' ')||t.includes(' '+n.t
 for(const k in SYN)if(t.includes(' '+k+' '))add(SYN[k]);
 for(const n of tags)if(n.length>3&&t.includes(' '+n.toLowerCase()+' '))tg.add(n);
 return{genres:[...g],tags:[...tg].slice(0,3)}}
-const DQ=`query($page:Int,$g:[String],$t:[String],$s:String,$formats:[MediaFormat],$epLt:Int,$epGt:Int,$not:[Int]){Page(page:$page,perPage:40){pageInfo{hasNextPage}media(type:ANIME,isAdult:false,genre_in:$g,tag_in:$t,search:$s,format_in:$formats,episodes_lesser:$epLt,episodes_greater:$epGt,id_not_in:$not,popularity_greater:8000,sort:[SCORE_DESC]){${F} description(asHtml:false) relations{edges{relationType}}}}}`;
+const XF='description(asHtml:false) relations{edges{relationType}} externalLinks{site url}';
+const DQ=`query($page:Int,$g:[String],$t:[String],$s:String,$formats:[MediaFormat],$epLt:Int,$epGt:Int,$not:[Int]){Page(page:$page,perPage:40){pageInfo{hasNextPage}media(type:ANIME,isAdult:false,genre_in:$g,tag_in:$t,search:$s,format_in:$formats,episodes_lesser:$epLt,episodes_greater:$epGt,id_not_in:$not,popularity_greater:8000,sort:[SCORE_DESC]){${F} ${XF}}}}`;
 const isSequel=m=>!!(m.relations&&m.relations.edges.some(e=>e.relationType==='PREQUEL'||e.relationType==='PARENT'));
-async function discover(more){
-const st=$('#dstatus'),grid=$('#dgrid');$('#more').hidden=true;
-if(!more){disc={page:1,seen:new Set(),mode:'q'};grid.innerHTML='';st.textContent='Finding anime for you…';
-const tags=await loadTags(),text=$('#fText').value.trim(),w=parseWants(text,tags),base={...epVars(),not:[...known()]};
+const crLink=m=>{const l=(m.externalLinks||[]).find(l=>/crunchyroll/i.test(l.site));return l?l.url:''};
+const SHOW=12;
+let crOnly=false;try{crOnly=localStorage.getItem('animeRanks.crOnly')==='1'}catch(e){}
+$('#fCr').checked=crOnly;
+$('#fCr').onchange=()=>{crOnly=$('#fCr').checked;try{localStorage.setItem('animeRanks.crOnly',crOnly?'1':'0')}catch(e){}if(disc.mode)rerunDisc()};
+const okSugg=m=>!isSequel(m)&&!known().has(m.id)&&!(S.nope||[]).includes(m.id)&&(!crOnly||crLink(m))&&!document.querySelector(`#dgrid [data-aid="${m.id}"]`);
+function addPool(ms){for(const m of ms){if(disc.seen.has(m.id))continue;disc.seen.add(m.id);disc.pool.push(m)}}
+function takeOne(){while(disc.pool.length){const m=disc.pool.shift();if(okSugg(m))return m}return null}
+async function nextOne(){let m=takeOne(),pages=0;
+while(!m&&disc.mode==='q'&&disc.more&&pages<4){pages++;disc.page++;const d=await gql(DQ,{...disc.vars,page:disc.page});disc.more=d.Page.pageInfo.hasNextPage;addPool(d.Page.media);m=takeOne()}return m}
+function updMore(){$('#more').hidden=!(disc.pool.some(okSugg)||(disc.mode==='q'&&disc.more))}
+function updNope(){const n=(S.nope||[]).length;$('#unNope').hidden=!n;$('#unNope').textContent=`Bring back ${n} hidden`}
+async function showN(n){let shown=0;try{for(let i=0;i<n;i++){const m=await nextOne();if(!m)break;$('#dgrid').insertAdjacentHTML('beforeend',suggCard(m,disc.why[m.id]));shown++}}catch(e){toast('Could not load more right now')}
+if(!$('#dgrid').children.length)$('#dstatus').textContent=crOnly?'Nothing on Crunchyroll matches that. Untick "Only on Crunchyroll" or try other words, genres or lengths.':'Nothing found for that. Try fewer words, other genres or a different length.';updMore();return shown}
+async function replaceCard(card){let m=null;try{m=await nextOne()}catch(e){}
+if(m){card.insertAdjacentHTML('afterend',suggCard(m,disc.why[m.id]));const nc=card.nextElementSibling;card.remove();nc.classList.add('new')}else card.remove();updMore()}
+let lastRun=null;
+function rerunDisc(){if(lastRun)lastRun()}
+async function discover(){
+lastRun=discover;const st=$('#dstatus'),grid=$('#dgrid');$('#more').hidden=true;
+disc={page:1,seen:new Set(),pool:[],more:false,mode:'q',why:{}};grid.innerHTML='';st.textContent='Finding anime for you…';
+const tags=await loadTags(),text=$('#fText').value.trim(),w=parseWants(text,tags),base={...epVars(),not:[...known(),...(S.nope||[])].slice(0,400)};
 const tries=[];if(w.genres.length||w.tags.length){tries.push({...base,g:w.genres.length?w.genres:null,t:w.tags.length?w.tags:null});if(w.tags.length>1||w.genres.length>1)tries.push({...base,g:w.genres.slice(0,1).length?w.genres.slice(0,1):null,t:w.tags.slice(0,1).length?w.tags.slice(0,1):null});if(w.tags.length&&w.genres.length)tries.push({...base,g:w.genres});}
 else if(text)tries.push({...base,s:text});else tries.push(base);
-disc.words=[...w.genres,...w.tags];
-for(const v of tries){try{const d=await gql(DQ,{...v,page:1});if(d.Page.media.filter(m=>!isSequel(m)).length>=3||v===tries[tries.length-1]){disc.vars=v;showDisc(d.Page,v!==tries[0]);return}}catch(e){st.textContent='Could not reach the anime database. Try again in a minute.';return}}}
-else{disc.page++;try{const d=await gql(DQ,{...disc.vars,page:disc.page});showDisc(d.Page,false,true)}catch(e){st.textContent='Could not load more right now.'}}}
-function showDisc(P,relaxed,append){
-const ms=P.media.filter(m=>!disc.seen.has(m.id)&&!isSequel(m));ms.forEach(m=>disc.seen.add(m.id));
-$('#dstatus').innerHTML=!append&&!ms.length?'Nothing found for that. Try fewer words, other genres or a different length.':append?$('#dstatus').innerHTML:`${disc.words&&disc.words.length?'Looking for: <b>'+disc.words.map(esc).join(', ')+'</b>. ':''}${relaxed?'Nothing matched all of that, so these match part of it. ':''}Best rated first.`;
-$('#dgrid').insertAdjacentHTML('beforeend',ms.map(m=>suggCard(m)).join(''));$('#more').hidden=!P.pageInfo.hasNextPage}
+const words=[...w.genres,...w.tags];
+for(const v of tries){let d;try{d=await gql(DQ,{...v,page:1})}catch(e){st.textContent='Could not reach the anime database. Try again in a minute.';return}
+if(d.Page.media.filter(okSugg).length>=3||v===tries[tries.length-1]){disc.vars=v;disc.more=d.Page.pageInfo.hasNextPage;addPool(d.Page.media);
+st.innerHTML=`${words.length?'Looking for: <b>'+words.map(esc).join(', ')+'</b>. ':''}${v!==tries[0]?'Nothing matched all of that, so these match part of it. ':''}${crOnly?'Only anime on Crunchyroll. ':''}Best rated first.`;
+await showN(SHOW);return}}}
+async function byTaste(){
+lastRun=byTaste;const top=sorted().filter(x=>x.aid).slice(0,8),st=$('#dstatus');$('#dgrid').innerHTML='';$('#more').hidden=true;if(!top.length){st.textContent='Rank a few anime first.';return}
+st.textContent='Looking at what fans of your top-rated anime also love…';
+const q='{'+top.map((x,i)=>`r${i}:Media(id:${+x.aid}){recommendations(sort:RATING_DESC,perPage:15){nodes{rating mediaRecommendation{${F} ${XF}}}}}`).join(' ')+'}';
+let d;try{d=await gql(q)}catch(e){st.textContent='Could not reach the anime database. Try again in a minute.';return}
+const pool=new Map();
+top.forEach((x,i)=>{const r=d['r'+i];if(!r)return;for(const n of r.recommendations.nodes){const m=n.mediaRecommendation;if(!m||!epOk(m))continue;const p=pool.get(m.id)||{m,score:0,why:x.title};p.score+=Math.max(1,n.rating)*(1+(8-i)/8);pool.set(m.id,p)}});
+const list=[...pool.values()].sort((a,b)=>b.score-a.score);
+disc={page:1,seen:new Set(),pool:[],more:false,mode:'t',why:{}};for(const p of list)disc.why[p.m.id]=p.why;addPool(list.map(p=>p.m));
+st.textContent=`Picked from what people who liked your favourites recommend.${crOnly?' Only anime on Crunchyroll.':''}`;
+const n=await showN(SHOW);if(!n)st.textContent=crOnly?'No new suggestions on Crunchyroll with that episode length. Try a different length or untick "Only on Crunchyroll".':'No new suggestions with that episode length. Try a different length.'}
 const cleanDesc=d=>{if(!d)return'';const x=new DOMParser().parseFromString(d,'text/html').body.textContent||'';return x.replace(/\(Source:[^)]*\)/i,'').trim()};
 const dcache={};
-function suggCard(m,why){dcache[m.id]=m;const t=mname(m);
-return`<article class="wc" data-aid="${m.id}">${cover({title:t,cover:m.coverImage.large,color:m.coverImage.color})}<div><h3>${esc(t)}</h3><div class="meta">${[m.episodes?(m.format==='MOVIE'?'Movie':m.episodes+' episodes'):(m.status==='RELEASING'?'Still airing':''),m.seasonYear||'',m.averageScore?`<span class="score">${(m.averageScore/10).toFixed(1)}</span> on AniList`:''].filter(Boolean).join(' · ')}</div>${why?`<div class="why">Because you rated <b>${esc(why)}</b> highly</div>`:''}<div class="tags">${(m.genres||[]).slice(0,4).map(g=>`<span class="tag">${esc(g)}</span>`).join('')}</div><p class="desc">${esc(cleanDesc(m.description))}</p><div class="row2"><button class="btn sm pri" data-a="plan">+ Watch list</button><button class="btn sm" data-a="watch">Start watching</button><a class="btn sm ghost" href="https://anilist.co/anime/${m.id}" target="_blank" rel="noopener">Details</a></div></div></article>`}
-$('#dgrid').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const card=b.closest('[data-aid]'),m=dcache[card.dataset.aid];if(!m)return;
-if(b.dataset.a==='plan')mutate(()=>{S.plan.push({id:uid(),title:mname(m),...fromMedia(m),genres:m.genres,year:m.seasonYear,score:m.averageScore,note:''})},`Added ${mname(m)} to your watch list`);
-else mutate(()=>{S.watching.push({id:uid(),title:mname(m),...fromMedia(m),ep:1,updated:Date.now()})},`Now watching ${mname(m)}`);
-card.remove()};
-$('#finder').onsubmit=e=>{e.preventDefault();discover(false)};
-$('#more').onclick=()=>discover(true);
-$('#byTaste').onclick=async()=>{
-const top=sorted().filter(x=>x.aid).slice(0,6),st=$('#dstatus');$('#dgrid').innerHTML='';$('#more').hidden=true;if(!top.length){st.textContent='Rank a few anime first.';return}
-st.textContent='Looking at what fans of your top-rated anime also love…';
-const q='{'+top.map((x,i)=>`r${i}:Media(id:${+x.aid}){recommendations(sort:RATING_DESC,perPage:10){nodes{rating mediaRecommendation{${F} description(asHtml:false) relations{edges{relationType}}}}}}`).join(' ')+'}';
-try{const d=await gql(q),have=known(),pool=new Map();
-top.forEach((x,i)=>{const r=d['r'+i];if(!r)return;for(const n of r.recommendations.nodes){const m=n.mediaRecommendation;if(!m||have.has(m.id)||!epOk(m)||isSequel(m))continue;const p=pool.get(m.id)||{m,score:0,why:x.title};p.score+=Math.max(1,n.rating)*(1+(6-i)/6);pool.set(m.id,p)}});
-const list=[...pool.values()].sort((a,b)=>b.score-a.score).slice(0,18);
-st.textContent=list.length?'Picked from what people who liked your favourites recommend.':'No new suggestions with that episode length. Try a different length.';
-$('#dgrid').innerHTML=list.map(p=>suggCard(p.m,p.why)).join('')}catch(e){st.textContent='Could not reach the anime database. Try again in a minute.'}};
+const crBadge=u=>u?`<a class="crb" href="${esc(u)}" target="_blank" rel="noopener">On Crunchyroll</a>`:'';
+function suggCard(m,why){dcache[m.id]=m;const t=mname(m),cu=crLink(m);
+return`<article class="wc" data-aid="${m.id}">${cover({title:t,cover:m.coverImage.large,color:m.coverImage.color})}<div><h3>${esc(t)}</h3><div class="meta">${[m.episodes?(m.format==='MOVIE'?'Movie':m.episodes+' episodes'):(m.status==='RELEASING'?'Still airing':''),m.seasonYear||'',m.averageScore?`<span class="score">${(m.averageScore/10).toFixed(1)}</span> on AniList`:''].filter(Boolean).join(' · ')}</div>${why?`<div class="why">Because you rated <b>${esc(why)}</b> highly</div>`:''}<div class="tags">${cu?crBadge(cu):'<span class="tag">Not on Crunchyroll</span>'}${(m.genres||[]).slice(0,3).map(g=>`<span class="tag">${esc(g)}</span>`).join('')}</div><p class="desc">${esc(cleanDesc(m.description))}</p><div class="row2"><button class="btn sm pri" data-a="plan">+ Watch list</button><button class="btn sm" data-a="watch">Start watching</button><button class="btn sm ghost" data-a="nope">Not interested</button><a class="btn sm ghost" href="https://anilist.co/anime/${m.id}" target="_blank" rel="noopener">Details</a></div></div></article>`}
+$('#dgrid').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const card=b.closest('[data-aid]'),m=dcache[card.dataset.aid];if(!m)return;const a=b.dataset.a,cu=crLink(m);
+if(a==='plan')mutate(()=>{S.plan.push({id:uid(),title:mname(m),...fromMedia(m),genres:m.genres,year:m.seasonYear,score:m.averageScore,note:'',cr:cu})},`Added ${mname(m)} to your watch list`);
+else if(a==='watch')mutate(()=>{S.watching.push({id:uid(),title:mname(m),...fromMedia(m),ep:1,updated:Date.now(),cr:cu})},`Now watching ${mname(m)}`);
+else if(a==='nope'){mutate(()=>{S.nope=[...(S.nope||[]),m.id]},`Hidden ${mname(m)}. It won't be suggested again`);updNope()}
+replaceCard(card)};
+$('#finder').onsubmit=e=>{e.preventDefault();discover()};
+$('#more').onclick=()=>showN(SHOW);
+$('#byTaste').onclick=byTaste;
+$('#unNope').onclick=()=>{const n=(S.nope||[]).length;mutate(()=>{S.nope=[]},`${n} hidden anime can be suggested again`);updNope()};
+
 
 const STATUS_EMOJI={'🟧':'waiting','🟩':'finished','🟨':'watching','🟥':'cancelled'};
 $('#bPaste').onclick=()=>{openDlg(`<h2>Paste from Google Sheet</h2><p class="hint">In your sheet, select the Anime, Rating and Status columns, copy, and paste here. Anime already on your list get their rating and status updated. New ones are added and ranked automatically.</p><label class="fld"><span>Pasted rows</span><textarea id="ptxt" rows="8" required></textarea></label><div class="dact"><button type="button" class="btn ghost" onclick="this.closest('dialog').close()">Cancel</button><button class="btn pri">Update rankings</button></div>`);
