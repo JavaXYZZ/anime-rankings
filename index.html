@@ -147,6 +147,12 @@ footer a{color:var(--mute)}
 .crchk{display:inline-flex;align-items:center;gap:10px;font-weight:700;font-size:15px;min-height:44px;cursor:pointer}
 .crchk input{width:20px;height:20px;accent-color:var(--acc)}
 .wc.new{animation:flash 1.6s ease-out}
+.viewer .ownly{display:none!important}
+.viewer .row,.viewer .pod,.viewer .cc{cursor:default}
+.modebar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px max(4vw,14px) 10px;font-size:14px;color:var(--mute)}
+.modebar[hidden]{display:none}
+.modebar span{margin-right:auto}
+.modebar b{color:var(--ink)}
 .steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:14px;color:var(--mute)}
 .steps a,dialog .hint a{color:var(--acc)}
 .cc.tr{cursor:default}
@@ -187,18 +193,18 @@ footer a{color:var(--mute)}
 <a href="#watchlist" data-v="watchlist">Watch list<span class="n" id="nP"></span></a>
 <a href="#discover" data-v="discover">Find next</a>
 </nav>
-</div></header>
+</div><div class="modebar wrap" id="modebar" hidden></div></header>
 
 <main>
 <section class="view" id="v-rankings">
 <div class="hero" id="hero"><div class="wrap">
 <div class="htitle"><div><h1>My anime rankings</h1><p>Rated out of 10. Ranks update automatically when you add or change a score.</p></div>
-<button class="btn pri" id="addRank">+ Rank an anime</button></div>
+<button class="btn pri ownly" id="addRank">+ Rank an anime</button></div>
 <div class="podium" id="podium"></div>
 <div class="stats" id="stats"></div>
 </div></div>
 <div class="wrap">
-<section class="coming" id="torank" hidden><div class="chead"><h2>Finished, not ranked yet <span class="n" id="trn" style="color:var(--acc)"></span></h2><button class="btn sm ghost" id="trAll">Skip all</button></div><p class="hint" id="trmore" style="margin:-4px 0 10px"></p><div class="cscroll" id="trscroll"></div></section>
+<section class="coming ownly" id="torank" hidden><div class="chead"><h2>Finished, not ranked yet <span class="n" id="trn" style="color:var(--acc)"></span></h2><button class="btn sm ghost" id="trAll">Skip all</button></div><p class="hint" id="trmore" style="margin:-4px 0 10px"></p><div class="cscroll" id="trscroll"></div></section>
 <section class="coming" id="coming" hidden><div class="chead"><h2>Coming back</h2><button class="btn sm ghost" id="nxRefresh">Check again</button></div><div class="cscroll" id="cscroll"></div></section>
 <div class="tools">
 <input class="search" id="q" type="search" placeholder="Search your rankings" aria-label="Search your rankings">
@@ -211,14 +217,14 @@ footer a{color:var(--mute)}
 
 <section class="view" id="v-watching"><div class="wrap sect">
 <div class="shead"><div><h2>Watching now</h2><p>Track the episode you're on. Shows that are still airing show when the next episode comes out.</p></div>
-<div class="factions"><button class="btn" id="syncBtn">Sync Crunchyroll</button><button class="btn pri" id="addWatch">+ Start watching</button></div></div>
-<div class="syncrow"><span id="syncInfo"></span><button class="btn sm ghost" id="syncSet" hidden>Change account</button></div>
+<div class="factions ownly"><button class="btn" id="syncBtn">Sync Crunchyroll</button><button class="btn pri" id="addWatch">+ Start watching</button></div></div>
+<div class="syncrow ownly"><span id="syncInfo"></span><button class="btn sm ghost" id="syncSet" hidden>Change account</button></div>
 <div class="grid" id="wgrid"></div>
 </div></section>
 
 <section class="view" id="v-watchlist"><div class="wrap sect">
 <div class="shead"><div><h2>Watch list</h2><p>Anime you want to watch later. Move one to Watching when you start it.</p></div>
-<button class="btn pri" id="addPlan">+ Add to watch list</button></div>
+<button class="btn pri ownly" id="addPlan">+ Add to watch list</button></div>
 <div class="grid" id="pgrid"></div>
 </div></section>
 
@@ -239,11 +245,12 @@ footer a{color:var(--mute)}
 </main>
 
 <footer><div class="wrap">
-<span>Saved in this browser. Cover art and anime info from AniList.</span>
-<button class="btn sm" id="bPaste">Paste from Google Sheet</button>
-<button class="btn sm" id="bExport">Export backup</button>
-<label class="btn sm">Import backup<input type="file" id="bImport" accept=".json,application/json" hidden></label>
-<button class="btn sm ghost danger" id="bReset">Reset</button>
+<span>Cover art and anime info from AniList.</span>
+<button class="btn sm ghost" id="bOwner">Owner sign-in</button>
+<button class="btn sm ownly" id="bPaste">Paste from Google Sheet</button>
+<button class="btn sm ownly" id="bExport">Export backup</button>
+<label class="btn sm ownly">Import backup<input type="file" id="bImport" accept=".json,application/json" hidden></label>
+<button class="btn sm ghost danger ownly" id="bReset">Reset</button>
 </div></footer>
 
 <dialog id="dlg"><form id="dform" method="dialog"></form></dialog>
@@ -269,7 +276,8 @@ let S,undoState=null,live={},tagSet=null,disc={page:1,vars:null,mode:'',seen:new
 
 function fresh(){return{v:1,ranked:SEED.ranked.map((x,i)=>({...x,id:uid(),added:i})),watching:SEED.watching.map(x=>({...x,id:uid(),updated:Date.now()})),plan:[],moves:{},recent:null,seq:1000}}
 function load(){try{const r=localStorage.getItem(KEY);if(r){S=JSON.parse(r);S.moves=S.moves||{};S.seq=S.seq||2000;S.toRank=S.toRank||[];S.ignore=S.ignore||[];S.nope=S.nope||[];return}}catch(e){}S=fresh()}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function saveLocal(){if(MODE==='viewer')return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function save(){if(MODE==='viewer')return;S.updatedAt=Date.now();saveLocal();schedulePublish()}
 function snapshot(){undoState=JSON.stringify(S)}
 const sorted=()=>S.ranked.slice().sort((a,b)=>b.rating-a.rating||a.added-b.added);
 function rankMap(){const m={};sorted().forEach((x,i)=>m[x.id]=i+1);return m}
@@ -325,13 +333,13 @@ g.innerHTML=S.watching.slice().sort((a,b)=>(b.updated||0)-(a.updated||0)).map(x=
 return`<article class="wc" data-id="${esc(x.id)}">${cover(x)}<div><h3>${esc(x.title)}</h3><div class="meta">${eps?eps+' episodes':'Episode count unknown'}${rk?` · ranked ${fmtR(rk.rating)}`:''}</div>
 <div class="ep"><span>Episode</span><b>${x.ep}</b><span>${eps?'of '+eps:''}</span></div>${eps?`<div class="prog"><span style="width:${pct}%"></span></div>`:''}
 ${L.nextAiringEpisode?`<div class="air">${esc(airText(L.nextAiringEpisode))}</div>`:''}${fin?'<div class="done">All caught up. Time to rank it?</div>':''}
-<div class="row2"><div class="stepper"><button data-a="dec" aria-label="Previous episode">−</button><button class="plus" data-a="inc">+1 episode</button></div><button class="btn sm" data-a="rankw">Finished, rank it</button><button class="btn sm ghost" data-a="editw">Edit</button>${x.cr?`<a class="btn sm ghost" href="${esc(x.cr)}" target="_blank" rel="noopener">Watch on Crunchyroll</a>`:''}</div></div></article>`}).join('')}
+<div class="row2 ownly"><div class="stepper"><button data-a="dec" aria-label="Previous episode">−</button><button class="plus" data-a="inc">+1 episode</button></div><button class="btn sm" data-a="rankw">Finished, rank it</button><button class="btn sm ghost" data-a="editw">Edit</button>${x.cr?`<a class="btn sm ghost" href="${esc(x.cr)}" target="_blank" rel="noopener">Watch on Crunchyroll</a>`:''}</div></div></article>`}).join('')}
 
 function renderPlan(){
 const g=$('#pgrid');
 if(!S.plan.length){g.innerHTML='<div class="empty">Your watch list is empty. Add something here, or use Find next to get ideas.</div>';return}
 g.innerHTML=S.plan.map((x,i)=>`<article class="wc" data-id="${esc(x.id)}">${cover(x)}<div><h3>${esc(x.title)}</h3><div class="meta">${[x.eps?x.eps+' episodes':'',x.year||'',x.score?`<span class="score">${(x.score/10).toFixed(1)}</span> on AniList`:''].filter(Boolean).join(' · ')}</div>${x.genres&&x.genres.length?`<div class="tags">${crBadge(x.cr)}${x.genres.slice(0,4).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>`:x.cr?`<div class="tags">${crBadge(x.cr)}</div>`:''}${x.note?`<p class="desc">${esc(x.note)}</p>`:'<div style="height:10px"></div>'}
-<div class="row2"><button class="btn sm pri" data-a="start">Start watching</button>${i?'<button class="btn sm" data-a="top">Move to top</button>':''}<button class="btn sm ghost" data-a="editp">Edit</button><button class="btn sm ghost danger" data-a="delp">Remove</button></div></div></article>`).join('')}
+<div class="row2 ownly"><button class="btn sm pri" data-a="start">Start watching</button>${i?'<button class="btn sm" data-a="top">Move to top</button>':''}<button class="btn sm ghost" data-a="editp">Edit</button><button class="btn sm ghost danger" data-a="delp">Remove</button></div></div></article>`).join('')}
 
 const NK='animeRanks.next';
 let NX={};try{NX=JSON.parse(localStorage.getItem(NK)||'{}')||{}}catch(e){}
@@ -465,7 +473,7 @@ dform.onsubmit=e=>{e.preventDefault();mutate(()=>{x.title=$('#fn').value.trim()|
 $('#addRank').onclick=()=>addRanked();$('#addWatch').onclick=()=>addWatching();$('#addPlan').onclick=()=>addPlan();
 $('#q').oninput=e=>{fq=e.target.value;renderList(sorted())};
 $('#fchips').onclick=e=>{const b=e.target.closest('[data-f]');if(b){fStatus=b.dataset.f;renderList(sorted())}};
-const openRow=e=>{const r=e.target.closest('[data-id]');if(r)editRanked(r.dataset.id)};
+const openRow=e=>{if(MODE==='viewer')return;const r=e.target.closest('[data-id]');if(r)editRanked(r.dataset.id)};
 $('#list').onclick=openRow;$('#podium').onclick=openRow;$('#cscroll').onclick=openRow;$('#nxRefresh').onclick=()=>findNext(true);
 for(const el of[$('#list'),$('#podium'),$('#cscroll')])el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openRow(e)}};
 $('#wgrid').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const id=b.closest('[data-id]').dataset.id,x=S.watching.find(w=>w.id===id);if(!x)return;const a=b.dataset.a;
@@ -542,7 +550,7 @@ const cleanDesc=d=>{if(!d)return'';const x=new DOMParser().parseFromString(d,'te
 const dcache={};
 const crBadge=u=>u?`<a class="crb" href="${esc(u)}" target="_blank" rel="noopener">On Crunchyroll</a>`:'';
 function suggCard(m,why){dcache[m.id]=m;const t=mname(m),cu=crLink(m);
-return`<article class="wc" data-aid="${m.id}">${cover({title:t,cover:m.coverImage.large,color:m.coverImage.color})}<div><h3>${esc(t)}</h3><div class="meta">${[m.episodes?(m.format==='MOVIE'?'Movie':m.episodes+' episodes'):(m.status==='RELEASING'?'Still airing':''),m.seasonYear||'',m.averageScore?`<span class="score">${(m.averageScore/10).toFixed(1)}</span> on AniList`:''].filter(Boolean).join(' · ')}</div>${why?`<div class="why">Because you rated <b>${esc(why)}</b> highly</div>`:''}<div class="tags">${cu?crBadge(cu):'<span class="tag">Not on Crunchyroll</span>'}${(m.genres||[]).slice(0,3).map(g=>`<span class="tag">${esc(g)}</span>`).join('')}</div><p class="desc">${esc(cleanDesc(m.description))}</p><div class="row2"><button class="btn sm pri" data-a="plan">+ Watch list</button><button class="btn sm" data-a="watch">Start watching</button><button class="btn sm ghost" data-a="nope">Not interested</button><a class="btn sm ghost" href="https://anilist.co/anime/${m.id}" target="_blank" rel="noopener">Details</a></div></div></article>`}
+return`<article class="wc" data-aid="${m.id}">${cover({title:t,cover:m.coverImage.large,color:m.coverImage.color})}<div><h3>${esc(t)}</h3><div class="meta">${[m.episodes?(m.format==='MOVIE'?'Movie':m.episodes+' episodes'):(m.status==='RELEASING'?'Still airing':''),m.seasonYear||'',m.averageScore?`<span class="score">${(m.averageScore/10).toFixed(1)}</span> on AniList`:''].filter(Boolean).join(' · ')}</div>${why?`<div class="why">Because you rated <b>${esc(why)}</b> highly</div>`:''}<div class="tags">${cu?crBadge(cu):'<span class="tag">Not on Crunchyroll</span>'}${(m.genres||[]).slice(0,3).map(g=>`<span class="tag">${esc(g)}</span>`).join('')}</div><p class="desc">${esc(cleanDesc(m.description))}</p><div class="row2"><button class="btn sm pri ownly" data-a="plan">+ Watch list</button><button class="btn sm ownly" data-a="watch">Start watching</button><button class="btn sm ghost ownly" data-a="nope">Not interested</button><a class="btn sm ghost" href="https://anilist.co/anime/${m.id}" target="_blank" rel="noopener">Details</a></div></div></article>`}
 $('#dgrid').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const card=b.closest('[data-aid]'),m=dcache[card.dataset.aid];if(!m)return;const a=b.dataset.a,cu=crLink(m);
 if(a==='plan')mutate(()=>{S.plan.push({id:uid(),title:mname(m),...fromMedia(m),genres:m.genres,year:m.seasonYear,score:m.averageScore,note:'',cr:cu})},`Added ${mname(m)} to your watch list`);
 else if(a==='watch')mutate(()=>{S.watching.push({id:uid(),title:mname(m),...fromMedia(m),ep:1,updated:Date.now(),cr:cu})},`Now watching ${mname(m)}`);
@@ -573,7 +581,62 @@ function show(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.sli
 for(const x of VIEWS)$('#v-'+x).classList.toggle('on',x===v);document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
 if(v==='watching'){refreshLive();syncAL()}window.scrollTo(0,0)}
 addEventListener('hashchange',show);
-load();render();show();fillCovers();syncAL();
+const REPO='JavaXYZZ/anime-rankings',API=`https://api.github.com/repos/${REPO}/contents/data.json`,TK='animeRanks.token',SHARED=['ranked','watching','plan','toRank'];
+let token='';try{token=localStorage.getItem(TK)||''}catch(e){}
+let MODE='viewer',sha=null,pubT=null,pubMsg='',sharedExists=false;
+function b64(s){const b=new TextEncoder().encode(s);let x='';for(let i=0;i<b.length;i+=8192)x+=String.fromCharCode.apply(null,b.subarray(i,i+8192));return btoa(x)}
+function ub64(s){const x=atob(s.replace(/\s/g,''));return new TextDecoder().decode(Uint8Array.from(x,c=>c.charCodeAt(0)))}
+const ghHead=()=>{const h={Accept:'application/vnd.github+json'};if(token)h.Authorization='Bearer '+token;return h};
+async function fetchRemote(){
+try{const r=await fetch(API+'?ref=main&t='+Date.now(),{headers:ghHead(),cache:'no-store'});
+if(r.status===404)return{missing:true};if(r.status===401)return{auth:true};
+if(r.ok){const j=await r.json();sha=j.sha;return{data:JSON.parse(ub64(j.content))}}}catch(e){}
+try{const r=await fetch('data.json?t='+Date.now(),{cache:'no-store'});if(r.status===404)return{missing:true};if(r.ok)return{data:await r.json()}}catch(e){}
+return{error:true}}
+const packShared=()=>{const o={v:1,updatedAt:S.updatedAt||Date.now()};for(const k of SHARED)o[k]=S[k]||[];return o};
+function adopt(d){for(const k of SHARED)S[k]=Array.isArray(d[k])?d[k]:[];S.updatedAt=d.updatedAt||0;S.moves={};S.recent=null}
+function setPub(m){pubMsg=m;renderMode()}
+function schedulePublish(){if(MODE!=='owner')return;clearTimeout(pubT);setPub('Saving for everyone…');pubT=setTimeout(publish,2000)}
+async function getSha(){try{const g=await fetch(API+'?ref=main&t='+Date.now(),{headers:ghHead(),cache:'no-store'});sha=g.ok?(await g.json()).sha:null}catch(e){}}
+async function publish(){pubT=null;if(MODE!=='owner')return;const content=b64(JSON.stringify(packShared(),null,1));
+for(let i=0;i<2;i++){let r;
+try{r=await fetch(API,{method:'PUT',headers:{...ghHead(),'Content-Type':'application/json'},body:JSON.stringify({message:'Update rankings',content,...(sha?{sha}:{})})})}catch(e){setPub('Not saved for everyone: no connection. It will retry on your next change.');return}
+if(r.ok){sha=(await r.json()).content.sha;sharedExists=true;setPub('Saved for everyone');return}
+if(r.status===401||r.status===403){setPub('Not saved for everyone: GitHub rejected your token. Sign in again.');return}
+if(r.status===409||r.status===422){await getSha();continue}
+setPub('Not saved for everyone right now. It will retry on your next change.');return}
+setPub('Not saved for everyone right now. It will retry on your next change.')}
+function renderMode(){document.body.classList.toggle('viewer',MODE==='viewer');const mb=$('#modebar');
+if(MODE==='local'){mb.hidden=false;mb.innerHTML='<span>Changes in this browser are only saved here, so other people don\'t see them.</span><button class="btn sm pri" data-m="signin">Sign in as owner</button>'+(sharedExists?'<button class="btn sm" data-m="shared">Show the shared list</button>':'')}
+else if(MODE==='owner'){mb.hidden=false;mb.innerHTML=`<span><b>Owner mode.</b> ${esc(pubMsg||'Your changes are shared with everyone.')}</span>`}
+else mb.hidden=true;
+$('#bOwner').textContent=MODE==='owner'?'Sign out of owner mode':'Owner sign-in'}
+function openSignIn(){
+openDlg(`<h2>Owner sign-in</h2><p class="hint">This lets this browser save your list to your GitHub repository so everyone who opens the site sees it. You need a GitHub access token that can only change this one repository:</p><ol class="steps"><li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub's new token page</a> while signed in.</li><li>Name it anything. Set an expiration you're happy with.</li><li>Under <b>Repository access</b>, pick <b>Only select repositories</b> and choose <b>anime-rankings</b>.</li><li>Under <b>Permissions</b>, find <b>Contents</b> and set it to <b>Read and write</b>.</li><li>Generate the token, copy it and paste it below. Don't share it with anyone.</li></ol><label class="fld"><span>GitHub token</span><input id="tok" type="password" autocomplete="off" required></label><p class="hint" id="tokmsg"></p><div class="dact"><button type="button" class="btn ghost" onclick="this.closest('dialog').close()">Cancel</button><button class="btn pri">Sign in</button></div>`);
+dform.onsubmit=async e=>{e.preventDefault();const t=$('#tok').value.trim();if(!t)return;$('#tokmsg').textContent='Checking…';
+let ok=false;try{const r=await fetch(`https://api.github.com/repos/${REPO}`,{headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+t}});const j=r.ok?await r.json():null;ok=!!(j&&j.permissions&&j.permissions.push)}catch(e){}
+if(!ok){$('#tokmsg').textContent='That token can\'t change the anime-rankings repository. Check step 3 and 4 and try again.';return}
+token=t;try{localStorage.setItem(TK,t)}catch(e){}
+const rem=await fetchRemote();dlg.close();
+if(rem.data){openDlg(`<h2>Which list should everyone see?</h2><p class="hint">A shared list already exists (last changed ${esc(new Date(rem.data.updatedAt||0).toLocaleString())}). This browser's list was last changed ${S.updatedAt?esc(new Date(S.updatedAt).toLocaleString()):'at an unknown time'}.</p><div class="dact"><button type="button" class="btn" id="useShared">Use the shared list here</button><button class="btn pri">Share this browser's list</button></div>`);
+$('#useShared').onclick=()=>{dlg.close();MODE='owner';adopt(rem.data);saveLocal();render();renderMode();toast('Signed in. Using the shared list')};
+dform.onsubmit=e=>{e.preventDefault();dlg.close();MODE='owner';S.updatedAt=Date.now();saveLocal();renderMode();publish();toast('Signed in. Sharing this browser\'s list')}}
+else{MODE='owner';S.updatedAt=Date.now();saveLocal();renderMode();publish();toast('Signed in. Your list is now shared')}}}
+$('#modebar').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;
+if(b.dataset.m==='signin')openSignIn();
+else{openDlg(`<h2>Show the shared list?</h2><p class="hint">This replaces this browser's list with the shared one. Changes you made only in this browser will be lost.</p><div class="dact"><button type="button" class="btn ghost" onclick="this.closest('dialog').close()">Cancel</button><button class="btn pri">Show shared list</button></div>`);
+dform.onsubmit=async e=>{e.preventDefault();dlg.close();const rem=await fetchRemote();if(!rem.data){toast('Could not load the shared list');return}try{localStorage.removeItem(KEY)}catch(e){}MODE='viewer';adopt(rem.data);render();renderMode()}}};
+$('#bOwner').onclick=()=>{if(MODE==='owner'){token='';try{localStorage.removeItem(TK)}catch(e){}MODE='local';renderMode();toast('Signed out. Changes here now stay in this browser')}else openSignIn()};
+async function boot(){
+let hadLocal=false;try{hadLocal=!!localStorage.getItem(KEY)}catch(e){}
+load();MODE=token?'owner':hadLocal?'local':'viewer';render();renderMode();show();
+const rem=await fetchRemote();
+if(rem.auth&&token){token='';try{localStorage.removeItem(TK)}catch(e){}MODE=hadLocal?'local':'viewer';toast('Your owner token stopped working. Sign in again.')}
+sharedExists=!!rem.data;
+if(rem.data){if(MODE==='viewer')adopt(rem.data);else if(MODE==='owner'){if((rem.data.updatedAt||0)>(S.updatedAt||0)){adopt(rem.data);saveLocal()}else if((S.updatedAt||0)>(rem.data.updatedAt||0))schedulePublish()}}
+else if(rem.missing&&MODE==='owner')schedulePublish();
+render();renderMode();fillCovers();if(MODE!=='viewer')syncAL()}
+boot();
 $('#syncBtn').onclick=()=>S.al&&S.al.user?syncAL(true):openSync();
 $('#syncSet').onclick=openSync;
 $('#trAll').onclick=()=>{snapshot();const n=(S.toRank||[]).length;S.ignore=[...(S.ignore||[]),...(S.toRank||[]).map(t=>t.aid)];S.toRank=[];save();renderToRank();toast(`Skipped ${n} shows`,true)};
