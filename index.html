@@ -153,6 +153,11 @@ footer a{color:var(--mute)}
 .modebar[hidden]{display:none}
 .modebar span{margin-right:auto}
 .modebar b{color:var(--ink)}
+.cc{position:relative}
+.cc.pinned,.wc.pinned{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+.ccb{display:flex;gap:6px;margin-top:8px}
+.mini{min-height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--card2);font-size:13px;font-weight:700}
+.mini:hover{border-color:var(--mute)}
 .steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:14px;color:var(--mute)}
 .steps a,dialog .hint a{color:var(--acc)}
 .cc.tr{cursor:default}
@@ -205,7 +210,7 @@ footer a{color:var(--mute)}
 </div></div>
 <div class="wrap">
 <section class="coming ownly" id="torank" hidden><div class="chead"><h2>Finished, not ranked yet <span class="n" id="trn" style="color:var(--acc)"></span></h2><button class="btn sm ghost" id="trAll">Skip all</button></div><p class="hint" id="trmore" style="margin:-4px 0 10px"></p><div class="cscroll" id="trscroll"></div></section>
-<section class="coming" id="coming" hidden><div class="chead"><h2>Coming back</h2><button class="btn sm ghost" id="nxRefresh">Check again</button></div><div class="cscroll" id="cscroll"></div></section>
+<section class="coming" id="coming" hidden><div class="chead"><h2>Coming back</h2><div class="factions"><button class="btn sm ghost ownly" id="unhide" hidden></button><button class="btn sm ghost" id="nxRefresh">Check again</button></div></div><div class="cscroll" id="cscroll"></div></section>
 <div class="tools">
 <input class="search" id="q" type="search" placeholder="Search your rankings" aria-label="Search your rankings">
 <div class="chips" id="fchips"></div>
@@ -238,6 +243,7 @@ footer a{color:var(--mute)}
 <label class="crchk"><input type="checkbox" id="fCr"> Only show anime on Crunchyroll</label>
 <div class="factions"><button class="btn pri" type="submit">Find anime</button><button class="btn" type="button" id="byTaste">Suggest from my top-rated</button><button class="btn sm ghost" type="button" id="unNope" hidden></button></div>
 </form>
+<section id="pinrec" hidden><div class="chead"><h2>Pinned</h2></div><div class="grid" id="pgridR" style="margin-bottom:26px"></div></section>
 <p class="status" id="dstatus"></p>
 <div class="grid" id="dgrid"></div>
 <div style="text-align:center;margin-top:18px"><button class="btn" id="more" hidden>Show more</button></div>
@@ -306,7 +312,7 @@ for(const x of all.slice(0,10)){try{const r=await searchAnime(x.title);if(r[0])O
 function render(){
 const list=sorted();
 $('#nR').textContent=list.length;$('#nW').textContent=S.watching.length||'';$('#nP').textContent=S.plan.length||'';
-renderPodium(list);renderList(list);renderComing();renderToRank();renderWatching();renderPlan();renderSyncInfo();updNope()}
+renderPodium(list);renderList(list);renderComing();renderToRank();renderWatching();renderPlan();renderSyncInfo();updNope();renderPinRecs()}
 
 function renderPodium(list){
 const top=list.slice(0,3),M=['var(--gold)','var(--silver)','var(--bronze)'];
@@ -357,9 +363,11 @@ if(n.kind==='airing')return n.at?`New season airing now · ep ${n.ep} ${inDays(n
 const w=whenShort(n),k=inDays(n);return`Next ${n.fmt==='MOVIE'?'movie':'season'}: ${w}${k?' ('+k+')':''}`}
 function etaLine(x){if(x.status!=='waiting'||!x.aid)return'';const n=NX[x.aid];if(!n)return nxBusy?'<div class="eta none">Checking for a new season…</div>':'';return`<div class="eta${n.kind==='none'?' none':''}" title="${esc(n.title||'')}">${esc(etaText(n))}</div>`}
 function renderComing(){
-const items=S.ranked.filter(x=>x.status==='waiting'&&x.aid&&NX[x.aid]&&(NX[x.aid].kind==='upcoming'||NX[x.aid].kind==='airing')).map(x=>({x,n:NX[x.aid]})).sort((a,b)=>nKey(a.n)-nKey(b.n));
-$('#coming').hidden=!items.length;
-$('#cscroll').innerHTML=items.map(({x,n})=>`<div class="cc${n.kind==='airing'?' airing':''}" data-id="${esc(x.id)}" role="button" tabindex="0">${cover({title:n.title,cover:n.cover||x.cover,color:n.color||x.color})}<div><b>${esc(x.title)}</b><div class="when">${esc(n.kind==='airing'?'Airing now':whenShort(n))}</div><div class="in">${esc([n.kind==='airing'?(n.at?`Ep ${n.ep} ${inDays(n)||'soon'}`:''):inDays(n),n.title].filter(Boolean).join(' · '))}</div></div></div>`).join('')}
+const pins=S.comePin||[],hid=S.comeHide||[],all=S.ranked.filter(x=>x.status==='waiting'&&x.aid&&NX[x.aid]&&(NX[x.aid].kind==='upcoming'||NX[x.aid].kind==='airing'));
+const items=all.filter(x=>!hid.includes(x.aid)).map(x=>({x,n:NX[x.aid],p:pins.includes(x.aid)})).sort((a,b)=>(b.p-a.p)||nKey(a.n)-nKey(b.n));
+const nh=all.length-items.length;$('#unhide').hidden=!nh;$('#unhide').textContent=`Show ${nh} hidden`;
+$('#coming').hidden=!items.length&&!nh;
+$('#cscroll').innerHTML=items.map(({x,n,p})=>`<div class="cc${n.kind==='airing'?' airing':''}${p?' pinned':''}" data-id="${esc(x.id)}" role="button" tabindex="0">${cover({title:n.title,cover:n.cover||x.cover,color:n.color||x.color})}<div><b>${esc(x.title)}</b><div class="when">${esc(n.kind==='airing'?'Airing now':whenShort(n))}</div><div class="in">${esc([n.kind==='airing'?(n.at?`Ep ${n.ep} ${inDays(n)||'soon'}`:''):inDays(n),n.title].filter(Boolean).join(' · '))}</div><div class="ccb ownly"><button class="mini" data-c="pin">${p?'Unpin':'Pin'}</button><button class="mini" data-c="hide">Hide</button></div></div></div>`).join('')}
 async function findNext(force){
 if(nxBusy){nxAgain=true;return}
 const roots=[...new Set(S.ranked.filter(x=>x.status==='waiting'&&x.aid&&(force||!NX[x.aid]||Date.now()-NX[x.aid].t>6*36e5)).map(x=>x.aid))];
@@ -474,7 +482,10 @@ $('#addRank').onclick=()=>addRanked();$('#addWatch').onclick=()=>addWatching();$
 $('#q').oninput=e=>{fq=e.target.value;renderList(sorted())};
 $('#fchips').onclick=e=>{const b=e.target.closest('[data-f]');if(b){fStatus=b.dataset.f;renderList(sorted())}};
 const openRow=e=>{if(MODE==='viewer')return;const r=e.target.closest('[data-id]');if(r)editRanked(r.dataset.id)};
-$('#list').onclick=openRow;$('#podium').onclick=openRow;$('#cscroll').onclick=openRow;$('#nxRefresh').onclick=()=>findNext(true);
+$('#list').onclick=openRow;$('#podium').onclick=openRow;$('#cscroll').onclick=e=>{const b=e.target.closest('[data-c]');if(!b){openRow(e);return}if(MODE==='viewer')return;const x=S.ranked.find(r=>r.id===b.closest('[data-id]').dataset.id);if(!x)return;
+if(b.dataset.c==='pin'){const on=(S.comePin||[]).includes(x.aid);mutate(()=>{S.comePin=on?S.comePin.filter(a=>a!==x.aid):[...(S.comePin||[]),x.aid]},on?`Unpinned ${x.title}`:`Pinned ${x.title} to the front`,false)}
+else mutate(()=>{S.comeHide=[...(S.comeHide||[]),x.aid];S.comePin=(S.comePin||[]).filter(a=>a!==x.aid)},`Hid ${x.title} from Coming back`)};
+$('#unhide').onclick=()=>mutate(()=>{S.comeHide=[]},'Hidden shows are back in Coming back');$('#nxRefresh').onclick=()=>findNext(true);
 for(const el of[$('#list'),$('#podium'),$('#cscroll')])el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openRow(e)}};
 $('#wgrid').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const id=b.closest('[data-id]').dataset.id,x=S.watching.find(w=>w.id===id);if(!x)return;const a=b.dataset.a;
 if(a==='inc'||a==='dec'){x.ep=Math.max(0,x.ep+(a==='inc'?1:-1));x.updated=Date.now();save();renderWatching()}
@@ -511,7 +522,7 @@ const SHOW=12;
 let crOnly=false;try{crOnly=localStorage.getItem('animeRanks.crOnly')==='1'}catch(e){}
 $('#fCr').checked=crOnly;
 $('#fCr').onchange=()=>{crOnly=$('#fCr').checked;try{localStorage.setItem('animeRanks.crOnly',crOnly?'1':'0')}catch(e){}if(disc.mode)rerunDisc()};
-const okSugg=m=>!isSequel(m)&&!known().has(m.id)&&!(S.nope||[]).includes(m.id)&&(!crOnly||crLink(m))&&!document.querySelector(`#dgrid [data-aid="${m.id}"]`);
+const okSugg=m=>!isSequel(m)&&!(S.pinRec||[]).some(p=>p.id===m.id)&&!known().has(m.id)&&!(S.nope||[]).includes(m.id)&&(!crOnly||crLink(m))&&!document.querySelector(`#dgrid [data-aid="${m.id}"]`);
 function addPool(ms){for(const m of ms){if(disc.seen.has(m.id))continue;disc.seen.add(m.id);disc.pool.push(m)}}
 function takeOne(){while(disc.pool.length){const m=disc.pool.shift();if(okSugg(m))return m}return null}
 async function nextOne(){let m=takeOne(),pages=0;
@@ -549,9 +560,17 @@ const n=await showN(SHOW);if(!n)st.textContent=crOnly?'No new suggestions on Cru
 const cleanDesc=d=>{if(!d)return'';const x=new DOMParser().parseFromString(d,'text/html').body.textContent||'';return x.replace(/\(Source:[^)]*\)/i,'').trim()};
 const dcache={};
 const crBadge=u=>u?`<a class="crb" href="${esc(u)}" target="_blank" rel="noopener">On Crunchyroll</a>`:'';
-function suggCard(m,why){dcache[m.id]=m;const t=mname(m),cu=crLink(m);
-return`<article class="wc" data-aid="${m.id}">${cover({title:t,cover:m.coverImage.large,color:m.coverImage.color})}<div><h3>${esc(t)}</h3><div class="meta">${[m.episodes?(m.format==='MOVIE'?'Movie':m.episodes+' episodes'):(m.status==='RELEASING'?'Still airing':''),m.seasonYear||'',m.averageScore?`<span class="score">${(m.averageScore/10).toFixed(1)}</span> on AniList`:''].filter(Boolean).join(' · ')}</div>${why?`<div class="why">Because you rated <b>${esc(why)}</b> highly</div>`:''}<div class="tags">${cu?crBadge(cu):'<span class="tag">Not on Crunchyroll</span>'}${(m.genres||[]).slice(0,3).map(g=>`<span class="tag">${esc(g)}</span>`).join('')}</div><p class="desc">${esc(cleanDesc(m.description))}</p><div class="row2"><button class="btn sm pri ownly" data-a="plan">+ Watch list</button><button class="btn sm ownly" data-a="watch">Start watching</button><button class="btn sm ghost ownly" data-a="nope">Not interested</button><a class="btn sm ghost" href="https://anilist.co/anime/${m.id}" target="_blank" rel="noopener">Details</a></div></div></article>`}
+function suggCard(m,why,pinned){dcache[m.id]=m;const t=mname(m),cu=crLink(m);
+return`<article class="wc${pinned?' pinned':''}" data-aid="${m.id}">${cover({title:t,cover:m.coverImage.large,color:m.coverImage.color})}<div><h3>${esc(t)}</h3><div class="meta">${[m.episodes?(m.format==='MOVIE'?'Movie':m.episodes+' episodes'):(m.status==='RELEASING'?'Still airing':''),m.seasonYear||'',m.averageScore?`<span class="score">${(m.averageScore/10).toFixed(1)}</span> on AniList`:''].filter(Boolean).join(' · ')}</div>${why?`<div class="why">Because you rated <b>${esc(why)}</b> highly</div>`:''}<div class="tags">${cu?crBadge(cu):'<span class="tag">Not on Crunchyroll</span>'}${(m.genres||[]).slice(0,3).map(g=>`<span class="tag">${esc(g)}</span>`).join('')}</div><p class="desc">${esc(cleanDesc(m.description))}</p><div class="row2"><button class="btn sm pri ownly" data-a="plan">+ Watch list</button><button class="btn sm ownly" data-a="watch">Start watching</button><button class="btn sm ghost ownly" data-a="pin">${pinned?'Unpin':'Pin'}</button><button class="btn sm ghost ownly" data-a="nope">Not interested</button><a class="btn sm ghost" href="https://anilist.co/anime/${m.id}" target="_blank" rel="noopener">Details</a></div></div></article>`}
+const slim=m=>({id:m.id,title:m.title,coverImage:m.coverImage,episodes:m.episodes,format:m.format,seasonYear:m.seasonYear,averageScore:m.averageScore,genres:m.genres,status:m.status,description:m.description,externalLinks:m.externalLinks,why:disc.why&&disc.why[m.id]||m.why||''});
+function renderPinRecs(){const L=S.pinRec||[];$('#pinrec').hidden=!L.length;$('#pgridR').innerHTML=L.map(m=>suggCard(m,m.why,true)).join('')}
+$('#pgridR').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const id=+b.closest('[data-aid]').dataset.aid,m=(S.pinRec||[]).find(p=>p.id===id);if(!m)return;const a=b.dataset.a,cu=crLink(m),drop=()=>{S.pinRec=S.pinRec.filter(p=>p.id!==id)};
+if(a==='pin')mutate(drop,`Unpinned ${mname(m)}`);
+else if(a==='plan')mutate(()=>{drop();S.plan.push({id:uid(),title:mname(m),...fromMedia(m),genres:m.genres,year:m.seasonYear,score:m.averageScore,note:'',cr:cu})},`Added ${mname(m)} to your watch list`);
+else if(a==='watch')mutate(()=>{drop();S.watching.push({id:uid(),title:mname(m),...fromMedia(m),ep:1,updated:Date.now(),cr:cu})},`Now watching ${mname(m)}`);
+else if(a==='nope')mutate(()=>{drop();S.nope=[...(S.nope||[]),id]},`Hidden ${mname(m)}. It won't be suggested again`)};
 $('#dgrid').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const card=b.closest('[data-aid]'),m=dcache[card.dataset.aid];if(!m)return;const a=b.dataset.a,cu=crLink(m);
+if(a==='pin'){mutate(()=>{S.pinRec=[slim(m),...(S.pinRec||[])]},`Pinned ${mname(m)}`,false);replaceCard(card);return}
 if(a==='plan')mutate(()=>{S.plan.push({id:uid(),title:mname(m),...fromMedia(m),genres:m.genres,year:m.seasonYear,score:m.averageScore,note:'',cr:cu})},`Added ${mname(m)} to your watch list`);
 else if(a==='watch')mutate(()=>{S.watching.push({id:uid(),title:mname(m),...fromMedia(m),ep:1,updated:Date.now(),cr:cu})},`Now watching ${mname(m)}`);
 else if(a==='nope'){mutate(()=>{S.nope=[...(S.nope||[]),m.id]},`Hidden ${mname(m)}. It won't be suggested again`);updNope()}
@@ -581,7 +600,7 @@ function show(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.sli
 for(const x of VIEWS)$('#v-'+x).classList.toggle('on',x===v);document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
 if(v==='watching'){refreshLive();syncAL()}window.scrollTo(0,0)}
 addEventListener('hashchange',show);
-const REPO='JavaXYZZ/anime-rankings',API=`https://api.github.com/repos/${REPO}/contents/data.json`,TK='animeRanks.token',SHARED=['ranked','watching','plan','toRank'];
+const REPO='JavaXYZZ/anime-rankings',API=`https://api.github.com/repos/${REPO}/contents/data.json`,TK='animeRanks.token',SHARED=['ranked','watching','plan','toRank','comePin','comeHide','pinRec'];
 let token='';try{token=localStorage.getItem(TK)||''}catch(e){}
 let MODE='viewer',sha=null,pubT=null,pubMsg='',sharedExists=false;
 function b64(s){const b=new TextEncoder().encode(s);let x='';for(let i=0;i<b.length;i+=8192)x+=String.fromCharCode.apply(null,b.subarray(i,i+8192));return btoa(x)}
