@@ -131,6 +131,19 @@ dialog h2{font-size:24px}
 .pick div{font-size:12px;line-height:1.3;margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .pick small{color:var(--mute);font-size:11px}
 .hint{font-size:13px;color:var(--mute);margin:0}
+.cats{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:0 14px}
+.cats summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:700;font-size:14px;list-style:none}
+.cats summary::-webkit-details-marker{display:none}
+.cats summary::after{content:'+';font-size:20px;color:var(--mute)}
+.cats[open] summary::after{content:'−'}
+.catbox{display:grid;gap:8px;padding-bottom:14px}
+.cat{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 66px 26px;gap:10px;align-items:center;font-size:14px}
+.cat input[type=range]{width:100%;min-height:36px;margin:0;accent-color:var(--acc)}
+.cat.unset input[type=range]{opacity:.4}
+.cat input[type=number]{width:100%;min-height:38px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 8px;font-size:16px}
+.cat small{color:var(--mute)}
+.sugg{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:12px;margin-top:4px}
+.sugg b{font-size:22px;color:var(--gold)}
 .dact{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px}
 .dact .left{margin-right:auto}
 .toast{position:fixed;left:50%;bottom:22px;translate:-50% 0;z-index:50;display:flex;gap:14px;align-items:center;padding:12px 16px;border-radius:14px;background:var(--ink);color:var(--bg);font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:92vw;opacity:0;pointer-events:none;transition:opacity .2s,translate .2s}
@@ -438,22 +451,38 @@ inp.oninput=()=>{clearTimeout(t);t=setTimeout(go,450)};if(inp.value)go();setTime
 const statusSel=v=>`<label class="fld"><span>Status</span><select id="fs">${Object.keys(ST).map(k=>`<option value="${k}"${k===(v||'')?' selected':''}>${ST[k][0]}</option>`).join('')}</select></label>`;
 const ratingIn=v=>`<label class="fld"><span>Your rating (0 to 10)</span><input id="fr" type="number" min="0" max="10" step="0.01" required inputmode="decimal" value="${v??''}"></label>`;
 
+// Category ratings. Each category adds up to its max, so Re-watchability (max 5) counts half as much as the others.
+const CATS=[['anim','Animation quality',10],['story','Storytelling',10],['rewatch','Re-watchability',5],['pacing','Pacing',10],['emotion','Emotional impact',10],['sound','Soundtrack & voice acting',10],['enjoy','Enjoyment',10]];
+// Unrated categories are left out rather than counted as 0.
+function suggestScore(c){let sum=0,max=0,n=0;for(const[k,,m]of CATS)if(c&&typeof c[k]==='number'){sum+=c[k];max+=m;n++}return n?{score:Math.round(sum/max*1000)/100,n}:null}
+const catsHTML=(c={})=>`<details class="cats"${suggestScore(c)?' open':''}><summary>Rate by category</summary><div class="catbox"><p class="hint">Fill in what you like to get a suggested score. Leave a box empty to skip it.</p>${CATS.map(([k,l,m])=>{const v=c[k],has=typeof v==='number';return`<div class="cat${has?'':' unset'}" data-cat="${k}"><span>${esc(l)}</span><input type="range" min="0" max="${m}" step="0.1" value="${has?v:m/2}" aria-label="${esc(l)} slider"><input type="number" min="0" max="${m}" step="any" inputmode="decimal" placeholder="–" value="${has?v:''}" aria-label="${esc(l)} out of ${m}"><small>/${m}</small></div>`}).join('')}<div class="sugg"><div><div class="hint" id="sgn"></div><b id="sgv"></b></div><button type="button" class="btn" id="sgu">Use this score</button></div></div></details>`;
+function readCats(){const o={};document.querySelectorAll('#dform .cat').forEach(r=>{const v=r.querySelector('[type=number]').value;if(v!=='')o[r.dataset.cat]=+v});return Object.keys(o).length?o:null}
+function bindCats(){
+const upd=()=>{const s=suggestScore(readCats());$('#sgn').textContent=!s?'Suggested score':s.n<CATS.length?`Suggested score from ${s.n} of ${CATS.length} categories`:'Suggested score';$('#sgv').textContent=s?fmtR(s.score):'–';$('#sgu').disabled=!s};
+document.querySelectorAll('#dform .cat').forEach(r=>{const g=r.querySelector('[type=range]'),n=r.querySelector('[type=number]'),max=+n.max;
+const fromSlider=()=>{n.value=g.value;r.classList.remove('unset');upd()};
+g.oninput=fromSlider;g.onclick=fromSlider;
+n.oninput=()=>{if(n.value!==''){if(+n.value>max)n.value=max;else if(+n.value<0)n.value=0;g.value=n.value}r.classList.toggle('unset',n.value==='');upd()};
+n.onchange=()=>{if(n.validity.badInput){n.value='';r.classList.add('unset');upd()}}});
+$('#sgu').onclick=()=>{const s=suggestScore(readCats());if(!s)return;$('#fr').value=s.score;$('#fr').focus();$('#fr').select()};
+upd()}
+
 function addRanked(pre={}){
-openDlg(`<h2>Rank an anime</h2>${pickerHTML(pre.title||'')}<div class="two">${ratingIn(pre.rating)}${statusSel(pre.status??'finished')}</div><div class="dact"><button type="button" class="btn ghost" value="cancel" onclick="this.closest('dialog').close()">Cancel</button><button class="btn pri">Add to rankings</button></div>`,()=>{bindPicker();if(pre.media)sel=pre.media});
+openDlg(`<h2>Rank an anime</h2>${pickerHTML(pre.title||'')}<div class="two">${ratingIn(pre.rating)}${statusSel(pre.status??'finished')}</div>${catsHTML()}<div class="dact"><button type="button" class="btn ghost" value="cancel" onclick="this.closest('dialog').close()">Cancel</button><button class="btn pri">Add to rankings</button></div>`,()=>{bindPicker();bindCats();if(pre.media)sel=pre.media});
 dform.onsubmit=e=>{e.preventDefault();const r=parseFloat($('#fr').value);if(isNaN(r)||r<0||r>10)return;
 const title=sel?mname(sel):$('#pq').value.trim();if(!title)return;
 const ex=S.ranked.find(x=>(sel&&x.aid===sel.id)||x.title.toLowerCase()===title.toLowerCase());
-const x=ex||{id:uid(),title,added:S.seq++};
-mutate(()=>{Object.assign(x,{rating:r,status:$('#fs').value},sel?fromMedia(sel):{});if(!ex)S.ranked.push(x);S.recent=x.id;if(pre.fromWatch)S.watching=S.watching.filter(w=>w.id!==pre.fromWatch)},'');
+const x=ex||{id:uid(),title,added:S.seq++},cats=readCats();
+mutate(()=>{Object.assign(x,{rating:r,status:$('#fs').value},cats?{cats}:{},sel?fromMedia(sel):{});if(!ex)S.ranked.push(x);S.recent=x.id;if(pre.fromWatch)S.watching=S.watching.filter(w=>w.id!==pre.fromWatch)},'');
 dlg.close();const pos=rankMap()[x.id];toast(`${title} ${ex?'moved to':'lands at'} #${pos}`,true);go('rankings');
 setTimeout(()=>{const el=document.querySelector(`.row[data-id="${x.id}"]`);el&&el.scrollIntoView({block:'center',behavior:'smooth'})},60);fillCovers()}}
 
 function editRanked(id){
 const x=S.ranked.find(r=>r.id===id);if(!x)return;
-openDlg(`<h2>Edit ranking</h2><div style="display:flex;gap:14px;align-items:center">${cover(x)}<div><b>${esc(x.title)}</b><div class="hint">Currently #${rankMap()[x.id]}</div></div></div><label class="fld"><span>Name</span><input id="fn" value="${esc(x.title)}" required></label><div class="two">${ratingIn(x.rating)}${statusSel(x.status)}</div><details id="chg"><summary class="hint" style="cursor:pointer;min-height:32px">Wrong picture? Change it</summary><div style="display:grid;gap:10px;margin-top:10px">${pickerHTML(x.title)}</div></details><div class="dact"><button type="button" class="btn ghost danger left" id="del">Delete</button><button type="button" class="btn ghost" onclick="this.closest('dialog').close()">Cancel</button><button class="btn pri">Save</button></div>`,()=>{$('#pq').required=false;$('#chg').addEventListener('toggle',function f(){if(this.open){bindPicker();this.removeEventListener('toggle',f)}})});
+openDlg(`<h2>Edit ranking</h2><div style="display:flex;gap:14px;align-items:center">${cover(x)}<div><b>${esc(x.title)}</b><div class="hint">Currently #${rankMap()[x.id]}</div></div></div><label class="fld"><span>Name</span><input id="fn" value="${esc(x.title)}" required></label><div class="two">${ratingIn(x.rating)}${statusSel(x.status)}</div>${catsHTML(x.cats)}<details id="chg"><summary class="hint" style="cursor:pointer;min-height:32px">Wrong picture? Change it</summary><div style="display:grid;gap:10px;margin-top:10px">${pickerHTML(x.title)}</div></details><div class="dact"><button type="button" class="btn ghost danger left" id="del">Delete</button><button type="button" class="btn ghost" onclick="this.closest('dialog').close()">Cancel</button><button class="btn pri">Save</button></div>`,()=>{bindCats();$('#pq').required=false;$('#chg').addEventListener('toggle',function f(){if(this.open){bindPicker();this.removeEventListener('toggle',f)}})});
 $('#del').onclick=()=>{dlg.close();mutate(()=>{S.ranked=S.ranked.filter(r=>r.id!==id)},`Deleted ${x.title}`)};
-dform.onsubmit=e=>{e.preventDefault();const r=parseFloat($('#fr').value);if(isNaN(r)||r<0||r>10)return;const old=rankMap()[x.id];
-mutate(()=>{x.title=$('#fn').value.trim()||x.title;x.rating=r;x.status=$('#fs').value;if(sel){Object.assign(x,fromMedia(sel));delete x.noMatch}S.recent=null},'');
+dform.onsubmit=e=>{e.preventDefault();const r=parseFloat($('#fr').value);if(isNaN(r)||r<0||r>10)return;const old=rankMap()[x.id],cats=readCats();
+mutate(()=>{if(cats)x.cats=cats;else delete x.cats;x.title=$('#fn').value.trim()||x.title;x.rating=r;x.status=$('#fs').value;if(sel){Object.assign(x,fromMedia(sel));delete x.noMatch}S.recent=null},'');
 dlg.close();const now=rankMap()[x.id];toast(now===old?`Saved ${x.title}`:`${x.title} moved from #${old} to #${now}`,true)}}
 
 function addWatching(pre={}){
