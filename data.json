@@ -1,6 +1,6 @@
 {
  "v": 1,
- "updatedAt": 1797115076988,
+ "updatedAt": 1797115076989,
  "ranked": [
   {
    "title": "Bleach: Thousand-Year Blood War",
@@ -16,7 +16,7 @@
   },
   {
    "title": "Chainsaw Man",
-   "rating": 9.55,
+   "rating": 9.11,
    "status": "waiting",
    "aid": 127230,
    "cover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx127230-DdP4vAdssLoz.png",
@@ -28,7 +28,7 @@
   },
   {
    "title": "Fullmetal Alchemist: Brotherhood",
-   "rating": 9.43,
+   "rating": 9.54,
    "status": "finished",
    "aid": 5114,
    "cover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx5114-nSWCgQlmOMtj.jpg",
@@ -76,8 +76,8 @@
   },
   {
    "title": "Bungo Stray Dogs",
-   "rating": 8.76,
-   "status": "",
+   "rating": 8.92,
+   "status": "waiting",
    "aid": 21311,
    "cover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21311-hAXyT8Yoh6G9.jpg",
    "coverXL": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx21311-hAXyT8Yoh6G9.jpg",
@@ -124,7 +124,7 @@
   },
   {
    "title": "Hunter x Hunter",
-   "rating": 8.17,
+   "rating": 8.72,
    "status": "waiting",
    "aid": 11061,
    "cover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx11061-y5gsT1hoHuHw.png",
@@ -136,7 +136,7 @@
   },
   {
    "title": "Akame Ga Kill",
-   "rating": 8.13,
+   "rating": 9.47,
    "status": "finished",
    "aid": 20613,
    "cover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx20613-HXHpec4bemk5.jpg",
@@ -148,8 +148,8 @@
   },
   {
    "title": "I Was Reincarnated as the 7th Prince so I Can Take My Time Perfecting My Magical Ability",
-   "rating": 7.92,
-   "status": "",
+   "rating": 7.46,
+   "status": "waiting",
    "aid": 156415,
    "cover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx156415-zwP9deA786S1.jpg",
    "coverXL": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx156415-zwP9deA786S1.jpg",
@@ -160,7 +160,7 @@
   },
   {
    "title": "Attack on Titan",
-   "rating": 7.87,
+   "rating": 8.61,
    "status": "finished",
    "aid": 16498,
    "cover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx16498-buvcRTBx4NSm.jpg",
@@ -184,7 +184,7 @@
   },
   {
    "title": "The Misfit of Demon King Academy",
-   "rating": 7.78,
+   "rating": 7.52,
    "status": "",
    "aid": 112301,
    "cover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx112301-f88Fs2es4pSr.jpg",
@@ -328,7 +328,7 @@
   },
   {
    "title": "Bleach (original)",
-   "rating": 5.98,
+   "rating": 8.55,
    "status": "finished",
    "aid": 269,
    "cover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx269-d2GmRkJbMopq.png",
@@ -436,7 +436,7 @@
   },
   {
    "title": "Yu-Gi-Oh!",
-   "rating": 4,
+   "rating": 4.0,
    "status": "finished",
    "aid": 481,
    "cover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx481-Qpqy1TQBOxZO.png",
@@ -460,8 +460,8 @@
   },
   {
    "title": "Re:Zero",
-   "rating": 9,
-   "status": "",
+   "rating": 9.0,
+   "status": "finished",
    "aid": 21355,
    "cover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21355-wRVUrGxpvIQQ.jpg",
    "coverXL": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx21355-wRVUrGxpvIQQ.jpg",
@@ -496,7 +496,7 @@
   },
   {
    "title": "That Time I Got Reincarnated as a Slime",
-   "rating": 8.43,
+   "rating": 8.07,
    "status": "",
    "aid": 101280,
    "cover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx101280-tDxCVJm714nt.jpg",
@@ -520,7 +520,7 @@
   },
   {
    "title": "The Apothecary Diaries",
-   "rating": 8.64,
+   "rating": 8.44,
    "status": "",
    "aid": 161645,
    "cover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx161645-QLbzHXiYRgV2.jpg",
@@ -532,8 +532,8 @@
   },
   {
    "title": "86 Eighty-Six",
-   "rating": 8.95,
-   "status": "",
+   "rating": 8.82,
+   "status": "finished",
    "aid": 116589,
    "cover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx116589-KawXHB6sApFt.jpg",
    "coverXL": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx116589-KawXHB6sApFt.jpg",
